@@ -1,0 +1,16 @@
+{
+  "commandId": 1,
+  "message": {
+    "enabled": true,
+    "target": "all",
+    "text": "أهلاً بكم في تحديث WALKER WINTER HUB!"
+  },
+  "kick": {
+    "enabled": false,
+    "targets": ["ExampleUser1"]
+  },
+  "ban": {
+    "enabled": false,
+    "targets": ["BannedUser1"]
+  }
+}
