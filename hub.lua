@@ -3,9 +3,20 @@ local replicatedStorage = game:GetService("ReplicatedStorage")
 local tweenService = game:GetService("TweenService")
 local lighting = game:GetService("Lighting")
 local runService = game:GetService("RunService")
-local virtualInputManager = game:GetService("VirtualInputManager")
 local httpService = game:GetService("HttpService")
-local localPlayer = players.LocalPlayer or players.PlayerAdded:Wait()
+
+local virtualInputManager = nil
+pcall(function()
+    virtualInputManager = game:GetService("VirtualInputManager")
+end)
+
+local localPlayer = players.LocalPlayer
+if not localPlayer then
+    repeat
+        localPlayer = players.LocalPlayer
+        task.wait(0.05)
+    until localPlayer
+end
 
 local function getGuiParent()
     local ok, cg = pcall(function() return game:GetService("CoreGui") end)
@@ -17,7 +28,9 @@ local function getGuiParent()
         end)
         if testOk then return cg end
     end
-    return localPlayer:WaitForChild("PlayerGui")
+    local pg = localPlayer:FindFirstChildOfClass("PlayerGui")
+    if pg then return pg end
+    return localPlayer:WaitForChild("PlayerGui", 10) or localPlayer
 end
 
 local guiParent = getGuiParent()
@@ -58,23 +71,29 @@ local function corner(parent, radius)
 end
 
 local function stroke(parent, color, thickness, transparency)
-    local s = Instance.new("UIStroke")
-    s.Color = color or theme.Border
-    s.Thickness = thickness or 1.5
-    s.Transparency = transparency or 0.2
-    s.Parent = parent
-    return s
+    local ok, s = pcall(function()
+        local inst = Instance.new("UIStroke")
+        inst.Color = color or theme.Border
+        inst.Thickness = thickness or 1.5
+        inst.Transparency = transparency or 0.2
+        inst.Parent = parent
+        return inst
+    end)
+    return ok and s or nil
 end
 
 local function gradient(parent, color1, color2, rotation)
-    local g = Instance.new("UIGradient")
-    g.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, color1),
-        ColorSequenceKeypoint.new(1, color2)
-    })
-    g.Rotation = rotation or 45
-    g.Parent = parent
-    return g
+    local ok, g = pcall(function()
+        local inst = Instance.new("UIGradient")
+        inst.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, color1),
+            ColorSequenceKeypoint.new(1, color2)
+        })
+        inst.Rotation = rotation or 45
+        inst.Parent = parent
+        return inst
+    end)
+    return ok and g or nil
 end
 
 local function createFrameGlow(p1, color)
@@ -211,9 +230,9 @@ local function saveLastCmdId(idNum)
     safeWrite(LAST_CMD_FILE, tostring(idNum))
 end
 
-loadConfig()
-loadScriptBans()
-loadLastCmdId()
+pcall(loadConfig)
+pcall(loadScriptBans)
+pcall(loadLastCmdId)
 
 local myNameLower = string.lower(localPlayer.Name)
 if scriptBannedUsers[myNameLower] then
@@ -231,56 +250,58 @@ local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "WALKER_WINTER_HUB"
 screenGui.ResetOnSpawn = false
 screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-screenGui.DisplayOrder = 9999
+pcall(function() screenGui.DisplayOrder = 9999 end)
 screenGui.Parent = guiParent
 
 local function showNotification(text, color, duration)
     if not screenGui or not screenGui.Parent then return end
-    local notif = Instance.new("Frame")
-    notif.Size = UDim2.new(0, 340, 0, 72)
-    notif.Position = UDim2.new(1, 30, 0, 14)
-    notif.BackgroundColor3 = theme.Main
-    notif.BorderSizePixel = 0
-    notif.ZIndex = 200
-    notif.ClipsDescendants = true
-    notif.Parent = screenGui
-    corner(notif, 16)
-    stroke(notif, color or theme.Accent, 2, 0.12)
+    pcall(function()
+        local notif = Instance.new("Frame")
+        notif.Size = UDim2.new(0, 340, 0, 72)
+        notif.Position = UDim2.new(1, 30, 0, 14)
+        notif.BackgroundColor3 = theme.Main
+        notif.BorderSizePixel = 0
+        notif.ZIndex = 200
+        notif.ClipsDescendants = true
+        notif.Parent = screenGui
+        corner(notif, 16)
+        stroke(notif, color or theme.Accent, 2, 0.12)
 
-    local title = Instance.new("TextLabel")
-    title.BackgroundTransparency = 1
-    title.Position = UDim2.new(0, 34, 0, 8)
-    title.Size = UDim2.new(0, 170, 0, 16)
-    title.Text = "WALKER • WINTER"
-    title.TextColor3 = theme.Accent2
-    title.Font = Enum.Font.GothamBold
-    title.TextSize = 12
-    title.TextXAlignment = Enum.TextXAlignment.Left
-    title.ZIndex = 203
-    title.Parent = notif
+        local title = Instance.new("TextLabel")
+        title.BackgroundTransparency = 1
+        title.Position = UDim2.new(0, 34, 0, 8)
+        title.Size = UDim2.new(0, 170, 0, 16)
+        title.Text = "WALKER • WINTER"
+        title.TextColor3 = theme.Accent2
+        title.Font = Enum.Font.GothamBold
+        title.TextSize = 12
+        title.TextXAlignment = Enum.TextXAlignment.Left
+        title.ZIndex = 203
+        title.Parent = notif
 
-    local msg = Instance.new("TextLabel")
-    msg.Text = tostring(text)
-    msg.Size = UDim2.new(1, -32, 0, 30)
-    msg.Position = UDim2.new(0, 22, 0, 26)
-    msg.BackgroundTransparency = 1
-    msg.TextColor3 = theme.Text
-    msg.Font = Enum.Font.Gotham
-    msg.TextSize = 13
-    msg.TextWrapped = true
-    msg.TextXAlignment = Enum.TextXAlignment.Left
-    msg.TextYAlignment = Enum.TextYAlignment.Center
-    msg.ZIndex = 203
-    msg.Parent = notif
+        local msg = Instance.new("TextLabel")
+        msg.Text = tostring(text)
+        msg.Size = UDim2.new(1, -32, 0, 30)
+        msg.Position = UDim2.new(0, 22, 0, 26)
+        msg.BackgroundTransparency = 1
+        msg.TextColor3 = theme.Text
+        msg.Font = Enum.Font.Gotham
+        msg.TextSize = 13
+        msg.TextWrapped = true
+        msg.TextXAlignment = Enum.TextXAlignment.Left
+        msg.TextYAlignment = Enum.TextYAlignment.Center
+        msg.ZIndex = 203
+        msg.Parent = notif
 
-    pcall(function() notif:TweenPosition(UDim2.new(1, -350, 0, 14), "Out", "Quad", 0.3, true) end)
-    task.delay(duration or 3, function()
-        if notif and notif.Parent then
-            pcall(function() notif:TweenPosition(UDim2.new(1, 30, 0, 14), "Out", "Quad", 0.3, true) end)
-            task.delay(0.4, function()
-                if notif and notif.Parent then notif:Destroy() end
-            end)
-        end
+        notif:TweenPosition(UDim2.new(1, -350, 0, 14), "Out", "Quad", 0.3, true)
+        task.delay(duration or 3, function()
+            if notif and notif.Parent then
+                pcall(function() notif:TweenPosition(UDim2.new(1, 30, 0, 14), "Out", "Quad", 0.3, true) end)
+                task.delay(0.4, function()
+                    if notif and notif.Parent then notif:Destroy() end
+                end)
+            end
+        end)
     end)
 end
 
@@ -326,12 +347,16 @@ local function syncToggleLockAppearance()
 end
 
 toggleBtn.MouseEnter:Connect(function()
-    tweenService:Create(toggleBtn, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.new(0, 80, 0, 74) }):Play()
+    pcall(function()
+        tweenService:Create(toggleBtn, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.new(0, 80, 0, 74) }):Play()
+    end)
     if not isLocked then toggleBtn.TextColor3 = theme.Hover end
 end)
 
 toggleBtn.MouseLeave:Connect(function()
-    tweenService:Create(toggleBtn, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.new(0, 74, 0, 68) }):Play()
+    pcall(function()
+        tweenService:Create(toggleBtn, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.new(0, 74, 0, 68) }):Play()
+    end)
     syncToggleLockAppearance()
 end)
 
@@ -364,9 +389,13 @@ local function terminateHubForUser(reasonText)
 end
 
 local function applyControlJson()
-    if type(game.HttpGet) ~= "function" then return end
     local ok, raw = pcall(function()
-        return game:HttpGet(CONTROL_JSON_URL, true)
+        if type(game.HttpGet) == "function" then
+            return game:HttpGet(CONTROL_JSON_URL, true)
+        elseif type(httpget) == "function" then
+            return httpget(CONTROL_JSON_URL)
+        end
+        return nil
     end)
     if not ok or type(raw) ~= "string" or raw == "" then return end
 
@@ -375,7 +404,6 @@ local function applyControlJson()
     end)
     if not decodeOk or type(cfg) ~= "table" then return end
 
-    -- 1. الباند لمستخدمي السكربت فقط
     if type(cfg.ban) == "table" and cfg.ban.enabled == true and isTargetMatch(cfg.ban.targets) then
         scriptBannedUsers[myNameLower] = true
         saveScriptBans()
@@ -388,14 +416,12 @@ local function applyControlJson()
         return
     end
 
-    -- 2. الطرد من السكربت لمستخدمي السكربت فقط
     if type(cfg.kick) == "table" and cfg.kick.enabled == true and isTargetMatch(cfg.kick.targets) then
         if cmdId > 0 then saveLastCmdId(cmdId) end
         terminateHubForUser("🚫 تم طردك من السكربت")
         return
     end
 
-    -- 3. إرسال رسالة للكل أو لشخص محدد من مستخدمي السكربت
     if type(cfg.message) == "table" and cfg.message.enabled == true and isTargetMatch(cfg.message.target) then
         if type(cfg.message.text) == "string" and cfg.message.text ~= "" then
             showNotification("📩 " .. cfg.message.text, theme.Accent2, 5)
@@ -412,25 +438,29 @@ uiScale.Scale = 1
 uiScale.Parent = mainFrame
 
 local function updateResponsiveScale()
-    local cam = workspace.CurrentCamera
-    if not cam then return end
-    local vp = cam.ViewportSize
-    local scaleW = (vp.X - 24) / 400
-    local scaleH = (vp.Y - 24) / 650
-    uiScale.Scale = math.clamp(math.min(scaleW, scaleH, 1), 0.62, 1.05)
+    pcall(function()
+        local cam = workspace.CurrentCamera
+        if not cam then return end
+        local vp = cam.ViewportSize
+        local scaleW = (vp.X - 24) / 400
+        local scaleH = (vp.Y - 24) / 650
+        uiScale.Scale = math.clamp(math.min(scaleW, scaleH, 1), 0.62, 1.05)
+    end)
 end
 
 updateResponsiveScale()
 task.spawn(function()
-    local cam = workspace.CurrentCamera
-    if cam then
-        cam:GetPropertyChangedSignal("ViewportSize"):Connect(updateResponsiveScale)
-    end
-    workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
-        updateResponsiveScale()
-        if workspace.CurrentCamera then
-            workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateResponsiveScale)
+    pcall(function()
+        local cam = workspace.CurrentCamera
+        if cam then
+            cam:GetPropertyChangedSignal("ViewportSize"):Connect(updateResponsiveScale)
         end
+        workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+            updateResponsiveScale()
+            if workspace.CurrentCamera then
+                workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateResponsiveScale)
+            end
+        end)
     end)
 end)
 
@@ -472,34 +502,39 @@ snowLayer.ZIndex = 3
 snowLayer.Parent = mainFrame
 
 task.spawn(function()
-    local rng = Random.new()
-    for _ = 1, 22 do
-        local flake = Instance.new("Frame")
-        local sz = rng:NextInteger(3, 6)
-        flake.Size = UDim2.new(0, sz, 0, sz)
-        flake.Position = UDim2.new(rng:NextNumber(0.02, 0.96), 0, rng:NextNumber(-0.2, 1), 0)
-        flake.BackgroundColor3 = theme.Text
-        flake.BackgroundTransparency = rng:NextNumber(0.25, 0.65)
-        flake.BorderSizePixel = 0
-        flake.ZIndex = 3
-        flake.Parent = snowLayer
-        corner(flake, sz)
+    pcall(function()
+        local rng = Random.new()
+        for _ = 1, 22 do
+            local flake = Instance.new("Frame")
+            local sz = rng:NextInteger(3, 6)
+            flake.Size = UDim2.new(0, sz, 0, sz)
+            flake.Position = UDim2.new(rng:NextNumber(0.02, 0.96), 0, rng:NextNumber(-0.2, 1), 0)
+            flake.BackgroundColor3 = theme.Text
+            flake.BackgroundTransparency = rng:NextNumber(0.25, 0.65)
+            flake.BorderSizePixel = 0
+            flake.ZIndex = 3
+            flake.Parent = snowLayer
+            corner(flake, sz)
 
-        task.spawn(function()
-            while screenGui and screenGui.Parent do
-                local startX = rng:NextNumber(0.02, 0.95)
-                local driftX = math.clamp(startX + rng:NextNumber(-0.08, 0.08), 0.01, 0.96)
-                local duration = rng:NextNumber(4.5, 9.0)
-                flake.Position = UDim2.new(startX, 0, -0.05, 0)
-                local tw = tweenService:Create(flake, TweenInfo.new(duration, Enum.EasingStyle.Linear), {
-                    Position = UDim2.new(driftX, 0, 1.05, 0)
-                })
-                tw:Play()
-                tw.Completed:Wait()
-            end
-        end)
-        task.wait(0.12)
-    end
+            task.spawn(function()
+                while screenGui and screenGui.Parent do
+                    local okTw = pcall(function()
+                        local startX = rng:NextNumber(0.02, 0.95)
+                        local driftX = math.clamp(startX + rng:NextNumber(-0.08, 0.08), 0.01, 0.96)
+                        local duration = rng:NextNumber(4.5, 9.0)
+                        flake.Position = UDim2.new(startX, 0, -0.05, 0)
+                        local tw = tweenService:Create(flake, TweenInfo.new(duration, Enum.EasingStyle.Linear), {
+                            Position = UDim2.new(driftX, 0, 1.05, 0)
+                        })
+                        tw:Play()
+                        tw.Completed:Wait()
+                    end)
+                    if not okTw then task.wait(1) end
+                end
+            end)
+            task.wait(0.12)
+        end
+    end)
 end)
 
 local header = Instance.new("Frame")
@@ -755,7 +790,7 @@ local function initPlayerLog(p)
     data.userId = p.UserId
 end
 
-for _, p in pairs(players:GetPlayers()) do initPlayerLog(p) end
+for _, p in pairs(players:GetPlayers()) do pcall(initPlayerLog, p) end
 
 local function findPlayerByName(query)
     if query == "" then return nil end
@@ -788,7 +823,7 @@ local function updateTrackerFrame(name)
 end
 
 players.PlayerAdded:Connect(function(player)
-    initPlayerLog(player)
+    pcall(initPlayerLog, player)
     if joinLeaveAlertsEnabled then
         showNotification("🟢 دخل السيرفر: " .. (player.DisplayName or player.Name) .. " (@" .. player.Name .. ")", theme.Success, 3)
     end
@@ -827,7 +862,7 @@ trackerInput.Text = ""
 trackerInput.TextColor3 = theme.Text
 trackerInput.Font = Enum.Font.GothamMedium
 trackerInput.TextSize = 12
-trackerInput.TextXAlignment = "Left"
+trackerInput.TextXAlignment = Enum.TextXAlignment.Left
 trackerInput.BackgroundTransparency = 1
 trackerInput.ClearTextOnFocus = false
 trackerInput.ZIndex = 8
@@ -916,7 +951,7 @@ local function addTrackerPlayer(p)
     lblName.TextColor3 = theme.Text
     lblName.Font = Enum.Font.GothamBold
     lblName.TextSize = 12
-    lblName.TextXAlignment = "Left"
+    lblName.TextXAlignment = Enum.TextXAlignment.Left
     lblName.BackgroundTransparency = 1
     lblName.ZIndex = 9
     lblName.Parent = card
@@ -928,7 +963,7 @@ local function addTrackerPlayer(p)
     lblStatus.TextColor3 = theme.Success
     lblStatus.Font = Enum.Font.GothamBold
     lblStatus.TextSize = 10
-    lblStatus.TextXAlignment = "Left"
+    lblStatus.TextXAlignment = Enum.TextXAlignment.Left
     lblStatus.BackgroundTransparency = 1
     lblStatus.ZIndex = 9
     lblStatus.Parent = card
@@ -940,7 +975,7 @@ local function addTrackerPlayer(p)
     lblStats.TextColor3 = theme.Text2
     lblStats.Font = Enum.Font.Gotham
     lblStats.TextSize = 10
-    lblStats.TextXAlignment = "Left"
+    lblStats.TextXAlignment = Enum.TextXAlignment.Left
     lblStats.BackgroundTransparency = 1
     lblStats.ZIndex = 9
     lblStats.Parent = card
@@ -952,7 +987,7 @@ local function addTrackerPlayer(p)
     lblTime.TextColor3 = theme.Accent
     lblTime.Font = Enum.Font.GothamBold
     lblTime.TextSize = 10
-    lblTime.TextXAlignment = "Left"
+    lblTime.TextXAlignment = Enum.TextXAlignment.Left
     lblTime.BackgroundTransparency = 1
     lblTime.ZIndex = 9
     lblTime.Parent = card
@@ -1008,7 +1043,7 @@ trackerInput.FocusLost:Connect(function(enter)
 end)
 
 runService.Heartbeat:Connect(function()
-    for name in pairs(trackerUIElements) do updateTrackerFrame(name) end
+    for name in pairs(trackerUIElements) do pcall(updateTrackerFrame, name) end
 end)
 
 -- ═════════════════════════════════════════════════════════════════════════════
@@ -1109,104 +1144,106 @@ local function setPlayerHiddenState(player, state)
 end
 
 local function updateHideList()
-    for _, child in ipairs(ScrollingFrameHide:GetChildren()) do
-        if child:IsA("Frame") then child:Destroy() end
-    end
-
-    for _, player in ipairs(players:GetPlayers()) do
-        if player ~= localPlayer then
-            local isHidden = hiddenPlayersMap[player.Name]
-            local card = Instance.new("Frame")
-            card.Size = UDim2.new(1, 0, 0, 60)
-            card.BackgroundColor3 = theme.Card
-            card.BackgroundTransparency = 0.25
-            card.BorderSizePixel = 0
-            card.ZIndex = 8
-            card.Parent = ScrollingFrameHide
-            corner(card, 14)
-            stroke(card, isHidden and theme.Success or theme.Border, 1.2)
-            gradient(card, Color3.fromRGB(16, 48, 92), Color3.fromRGB(9, 25, 48), 45)
-
-            local nameLbl = Instance.new("TextLabel")
-            nameLbl.Size = UDim2.new(0.55, 0, 1, 0)
-            nameLbl.Position = UDim2.new(0, 16, 0, 0)
-            nameLbl.Text = player.Name
-            nameLbl.TextColor3 = isHidden and theme.Success or theme.Text
-            nameLbl.TextSize = 14
-            nameLbl.Font = Enum.Font.GothamBold
-            nameLbl.TextXAlignment = "Left"
-            nameLbl.BackgroundTransparency = 1
-            nameLbl.ZIndex = 9
-            nameLbl.Parent = card
-
-            local btnAction = Instance.new("TextButton")
-            btnAction.Size = UDim2.new(0, 86, 0, 36)
-            btnAction.Position = UDim2.new(1, -98, 0, 12)
-            btnAction.Text = isHidden and "SHOW" or "HIDE"
-            btnAction.TextColor3 = theme.Text
-            btnAction.Font = Enum.Font.GothamBold
-            btnAction.TextSize = 12
-            btnAction.BackgroundColor3 = isHidden and theme.Success or theme.Btn
-            btnAction.BorderSizePixel = 0
-            btnAction.ZIndex = 9
-            btnAction.Parent = card
-            corner(btnAction, 10)
-
-            btnAction.MouseButton1Click:Connect(function()
-                setPlayerHiddenState(player, not hiddenPlayersMap[player.Name])
-                updateHideList()
-            end)
+    pcall(function()
+        for _, child in ipairs(ScrollingFrameHide:GetChildren()) do
+            if child:IsA("Frame") then child:Destroy() end
         end
-    end
 
-    local selfCard = Instance.new("Frame")
-    selfCard.Size = UDim2.new(1, 0, 0, 64)
-    selfCard.BackgroundColor3 = theme.Card
-    selfCard.BackgroundTransparency = 0.25
-    selfCard.BorderSizePixel = 0
-    selfCard.ZIndex = 8
-    selfCard.Parent = ScrollingFrameHide
-    corner(selfCard, 14)
-    stroke(selfCard, theme.Accent2, 1.5)
-    gradient(selfCard, Color3.fromRGB(20, 62, 118), Color3.fromRGB(9, 25, 48), 45)
+        for _, player in ipairs(players:GetPlayers()) do
+            if player ~= localPlayer then
+                local isHidden = hiddenPlayersMap[player.Name]
+                local card = Instance.new("Frame")
+                card.Size = UDim2.new(1, 0, 0, 60)
+                card.BackgroundColor3 = theme.Card
+                card.BackgroundTransparency = 0.25
+                card.BorderSizePixel = 0
+                card.ZIndex = 8
+                card.Parent = ScrollingFrameHide
+                corner(card, 14)
+                stroke(card, isHidden and theme.Success or theme.Border, 1.2)
+                gradient(card, Color3.fromRGB(16, 48, 92), Color3.fromRGB(9, 25, 48), 45)
 
-    local selfNameLbl = Instance.new("TextLabel")
-    selfNameLbl.Size = UDim2.new(0.5, 0, 1, 0)
-    selfNameLbl.Position = UDim2.new(0, 16, 0, 0)
-    selfNameLbl.Text = localPlayer.Name .. " (You)"
-    selfNameLbl.TextColor3 = theme.Accent2
-    selfNameLbl.TextSize = 14
-    selfNameLbl.Font = Enum.Font.GothamBold
-    selfNameLbl.TextXAlignment = "Left"
-    selfNameLbl.BackgroundTransparency = 1
-    selfNameLbl.ZIndex = 9
-    selfNameLbl.Parent = selfCard
+                local nameLbl = Instance.new("TextLabel")
+                nameLbl.Size = UDim2.new(0.55, 0, 1, 0)
+                nameLbl.Position = UDim2.new(0, 16, 0, 0)
+                nameLbl.Text = player.Name
+                nameLbl.TextColor3 = isHidden and theme.Success or theme.Text
+                nameLbl.TextSize = 14
+                nameLbl.Font = Enum.Font.GothamBold
+                nameLbl.TextXAlignment = "Left"
+                nameLbl.BackgroundTransparency = 1
+                nameLbl.ZIndex = 9
+                nameLbl.Parent = card
 
-    local selfBtn = Instance.new("TextButton")
-    selfBtn.Size = UDim2.new(0, 96, 0, 38)
-    selfBtn.Position = UDim2.new(1, -108, 0, 13)
-    selfBtn.Text = selfHidden and "UNHIDE" or "HIDE ME"
-    selfBtn.TextColor3 = theme.Text
-    selfBtn.Font = Enum.Font.GothamBold
-    selfBtn.TextSize = 12
-    selfBtn.BackgroundColor3 = selfHidden and theme.Success or theme.Btn
-    selfBtn.ZIndex = 9
-    selfBtn.Parent = selfCard
-    corner(selfBtn, 10)
+                local btnAction = Instance.new("TextButton")
+                btnAction.Size = UDim2.new(0, 86, 0, 36)
+                btnAction.Position = UDim2.new(1, -98, 0, 12)
+                btnAction.Text = isHidden and "SHOW" or "HIDE"
+                btnAction.TextColor3 = theme.Text
+                btnAction.Font = Enum.Font.GothamBold
+                btnAction.TextSize = 12
+                btnAction.BackgroundColor3 = isHidden and theme.Success or theme.Btn
+                btnAction.BorderSizePixel = 0
+                btnAction.ZIndex = 9
+                btnAction.Parent = card
+                corner(btnAction, 10)
 
-    selfBtn.MouseButton1Click:Connect(function()
-        selfHidden = not selfHidden
-        if not selfHidden then
-            pcall(function() localPlayer:LoadCharacter() end)
-        else
-            if localPlayer.Character then hideCharParts(localPlayer.Character) end
+                btnAction.MouseButton1Click:Connect(function()
+                    setPlayerHiddenState(player, not hiddenPlayersMap[player.Name])
+                    updateHideList()
+                end)
+            end
         end
-        updateHideList()
+
+        local selfCard = Instance.new("Frame")
+        selfCard.Size = UDim2.new(1, 0, 0, 64)
+        selfCard.BackgroundColor3 = theme.Card
+        selfCard.BackgroundTransparency = 0.25
+        selfCard.BorderSizePixel = 0
+        selfCard.ZIndex = 8
+        selfCard.Parent = ScrollingFrameHide
+        corner(selfCard, 14)
+        stroke(selfCard, theme.Accent2, 1.5)
+        gradient(selfCard, Color3.fromRGB(20, 62, 118), Color3.fromRGB(9, 25, 48), 45)
+
+        local selfNameLbl = Instance.new("TextLabel")
+        selfNameLbl.Size = UDim2.new(0.5, 0, 1, 0)
+        selfNameLbl.Position = UDim2.new(0, 16, 0, 0)
+        selfNameLbl.Text = localPlayer.Name .. " (You)"
+        selfNameLbl.TextColor3 = theme.Accent2
+        selfNameLbl.TextSize = 14
+        selfNameLbl.Font = Enum.Font.GothamBold
+        selfNameLbl.TextXAlignment = "Left"
+        selfNameLbl.BackgroundTransparency = 1
+        selfNameLbl.ZIndex = 9
+        selfNameLbl.Parent = selfCard
+
+        local selfBtn = Instance.new("TextButton")
+        selfBtn.Size = UDim2.new(0, 96, 0, 38)
+        selfBtn.Position = UDim2.new(1, -108, 0, 13)
+        selfBtn.Text = selfHidden and "UNHIDE" or "HIDE ME"
+        selfBtn.TextColor3 = theme.Text
+        selfBtn.Font = Enum.Font.GothamBold
+        selfBtn.TextSize = 12
+        selfBtn.BackgroundColor3 = selfHidden and theme.Success or theme.Btn
+        selfBtn.ZIndex = 9
+        selfBtn.Parent = selfCard
+        corner(selfBtn, 10)
+
+        selfBtn.MouseButton1Click:Connect(function()
+            selfHidden = not selfHidden
+            if not selfHidden then
+                pcall(function() localPlayer:LoadCharacter() end)
+            else
+                if localPlayer.Character then hideCharParts(localPlayer.Character) end
+            end
+            updateHideList()
+        end)
+
+        local count = 0
+        for _ in pairs(hiddenPlayersMap) do count = count + 1 end
+        hideCounterLbl.Text = "🔒 Hidden Players: " .. count
     end)
-
-    local count = 0
-    for _ in pairs(hiddenPlayersMap) do count = count + 1 end
-    hideCounterLbl.Text = "🔒 Hidden Players: " .. count
 end
 
 hideAllBtn.MouseButton1Click:Connect(function()
@@ -1272,7 +1309,7 @@ local v3_cmds = {
 
 local v4_cmds = {
     [1] = "/explode sa /re sa /res sa /loopkill sa /clogs sa /logs sa /nv sa /loopwarp sa /blur sa",
-    [2] = "/explode sa /re sa /res sa /clogs sa /logs sa /nv sa /loopwarp sa /blur sa /explode sa",
+    [2] = "/explode sa /re sa /res sa /loopkill sa /clogs sa /logs sa /nv sa /loopwarp sa /blur sa /explode sa",
     [3] = "/explode sa /res sa /clogs sa /logs sa /loopkill sa /nv sa /loopwarp sa /blur sa",
 }
 
@@ -1675,7 +1712,9 @@ uiListLayout.Padding = UDim.new(0, 4)
 uiListLayout.Parent = scrollingFrame4
 
 uiListLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-    scrollingFrame4.CanvasSize = UDim2.new(0, uiListLayout.AbsoluteContentSize.X + 10, 0, 0)
+    pcall(function()
+        scrollingFrame4.CanvasSize = UDim2.new(0, uiListLayout.AbsoluteContentSize.X + 10, 0, 0)
+    end)
 end)
 
 local textButton10 = Instance.new("TextButton")
@@ -2303,12 +2342,18 @@ end)
 task.spawn(function()
     while screenGui and screenGui.Parent do
         task.wait(2)
-        checkDisconnectedPlayers()
-        if copyPage.Visible then updateCurrentPlayersList() end
+        pcall(function()
+            checkDisconnectedPlayers()
+            if copyPage.Visible then updateCurrentPlayersList() end
+        end)
     end
 end)
 
-updateCopySettingsUI(); refreshTabs(); updateCurrentPlayersList(); updateSavedPlayersList(); updateSelectedCountText()
+pcall(updateCopySettingsUI)
+pcall(refreshTabs)
+pcall(updateCurrentPlayersList)
+pcall(updateSavedPlayersList)
+pcall(updateSelectedCountText)
 textBox.Text = v9[1].commands
 
 -- ═════════════════════════════════════════════════════════════════════════════
@@ -2435,9 +2480,11 @@ ToggleAFKBtn.MouseButton1Click:Connect(function()
             if os.time() - lastActivity >= activityInterval then
                 lastActivity = os.time()
                 pcall(function()
-                    virtualInputManager:SendMouseButtonEvent(0, 0, 0, true, game, 1)
-                    task.wait(0.05)
-                    virtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 1)
+                    if virtualInputManager then
+                        virtualInputManager:SendMouseButtonEvent(0, 0, 0, true, game, 1)
+                        task.wait(0.05)
+                        virtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 1)
+                    end
                 end)
             end
         end)
@@ -2858,11 +2905,11 @@ local function activateProtection()
     renameExecClient()
 
     pcall(function()
-        local hub = replicatedStorage:WaitForChild("HDAdminHDClient", 5)
+        local hub = replicatedStorage:FindFirstChild("HDAdminHDClient")
         if hub then
-            local assets = hub:WaitForChild("Assets", 2)
+            local assets = hub:FindFirstChild("Assets")
             if assets then
-                local nv = assets:WaitForChild("NightVision", 2)
+                local nv = assets:FindFirstChild("NightVision")
                 if nv then
                     savedNVName = nv.Name
                     protectedRefs.nightVision = nv
@@ -2870,12 +2917,12 @@ local function activateProtection()
                 end
             end
         end
-        local playerGui = localPlayer:WaitForChild("PlayerGui")
-        local hdInterface = playerGui:WaitForChild("HDAdminInterface", 2)
+        local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+        local hdInterface = playerGui and playerGui:FindFirstChild("HDAdminInterface")
         if hdInterface then
-            local templates = hdInterface:WaitForChild("MenuTemplates", 2)
+            local templates = hdInterface:FindFirstChild("MenuTemplates")
             if templates then
-                local tpl = templates:WaitForChild("Template5", 2)
+                local tpl = templates:FindFirstChild("Template5")
                 if tpl then
                     savedTplName = tpl.Name
                     protectedRefs.template = tpl
@@ -3048,16 +3095,20 @@ toggleBtn.MouseButton1Click:Connect(function()
     if isOpen then
         mainFrame.Visible = true
         mainFrame.Size = UDim2.new(0, 0, 0, 0)
-        tweenService:Create(mainFrame, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-            Size = UDim2.new(0, 400, 0, 650),
-            Position = UDim2.new(0.5, -200, 0.5, -325)
-        }):Play()
+        pcall(function()
+            tweenService:Create(mainFrame, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                Size = UDim2.new(0, 400, 0, 650),
+                Position = UDim2.new(0.5, -200, 0.5, -325)
+            }):Play()
+        end)
         pcall(updateHideList)
     else
-        tweenService:Create(mainFrame, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-            Size = UDim2.new(0, 0, 0, 0),
-            Position = UDim2.new(0.5, 0, 0.5, 0)
-        }):Play()
+        pcall(function()
+            tweenService:Create(mainFrame, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+                Size = UDim2.new(0, 0, 0, 0),
+                Position = UDim2.new(0.5, 0, 0.5, 0)
+            }):Play()
+        end)
         task.wait(0.2)
         mainFrame.Visible = false
     end
@@ -3066,10 +3117,10 @@ end)
 
 task.spawn(function()
     task.wait(1)
-    applyControlJson()
+    pcall(applyControlJson)
     while screenGui and screenGui.Parent do
         task.wait(20)
-        applyControlJson()
+        pcall(applyControlJson)
     end
 end)
 
